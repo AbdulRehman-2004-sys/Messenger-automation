@@ -1,0 +1,59 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                   String                @id @default(uuid())
+  email                String                @unique
+  passwordHash         String
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  messengerConnections MessengerConnection[]
+}
+
+model MessengerConnection {
+  id            String         @id @default(uuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fbAccountId   String         // Mock or real Facebook User ID
+  fbAccountName String         // Mock or real Facebook display name
+  status        String         // "CONNECTED", "DISCONNECTED"
+  sessionData   String         // Encrypted or serialized session cookies/auth state
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  conversations Conversation[]
+}
+
+model Conversation {
+  id                    String              @id @default(uuid())
+  messengerConnectionId String
+  messengerConnection   MessengerConnection @relation(fields: [messengerConnectionId], references: [id], onDelete: Cascade)
+  fbThreadId            String              // Thread ID from Facebook
+  title                 String
+  isGroup               Boolean             @default(false)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt // Tracks last message sync time
+  messages              Message[]
+
+  @@unique([messengerConnectionId, fbThreadId])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  fbMessageId    String       @unique // Unique message ID from Facebook
+  senderId       String       // Sender's Facebook UID
+  senderName     String       // Sender's display name
+  text           String
+  isFromMe       Boolean      // True if sent from connected user
+  sentAt         DateTime
+  createdAt      DateTime     @default(now())
+}
